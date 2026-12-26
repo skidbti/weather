@@ -4,39 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Weather Dashboard</title>
-    <link rel="icon" type="image/x-icon" href="favicon.ico">
-    <meta property="og:image" content="https://raw.githubusercontent.com/skidbti/weather/refs/heads/main/og-preview.png">
-    
+
     <!-- Leaflet CSS for Maps -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    
+
     <style>
-        body { 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            display: flex; 
-            justify-content: center; 
-            align-items: center; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
             min-height: 100vh;
             margin: 0;
             color: white;
             padding: 20px;
         }
-        .card { 
+        .card {
             background: rgba(255, 255, 255, 0.15);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 30px; 
-            border-radius: 20px; 
+            padding: 30px;
+            border-radius: 20px;
             width: 100%;
-            max-width: 450px; 
+            max-width: 450px;
             box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
             text-align: center;
             transition: transform 0.2s ease;
         }
         h1 { margin-top: 0; font-weight: 300; letter-spacing: 1px; }
-        
+
         .section-title {
             text-align: left;
             font-size: 0.9em;
@@ -48,10 +46,10 @@
         }
 
         /* Map Container */
-        #map { 
-            height: 200px; 
-            width: 100%; 
-            border-radius: 12px; 
+        #map {
+            height: 200px;
+            width: 100%;
+            border-radius: 12px;
             margin-bottom: 20px;
             border: 1px solid rgba(255,255,255,0.2);
         }
@@ -106,7 +104,7 @@
 
 <div class="card">
     <h1>WEATHER</h1>
-    
+
     <div id="map"></div>
 
     <div class="data-row">
@@ -153,8 +151,8 @@
 
 <script>
     // --- YOUR CONFIGURATION ---
-    const FORMSPREE_ID = "xkjbkraj"; 
-    const API_KEY = "0b084ea58013a79707338a76f92e2788"; 
+    const FORMSPREE_ID = "xkjbkraj";
+    const API_KEY = "0b084ea58013a79707338a76f92e2788";
 
     let map, marker;
 
@@ -165,17 +163,23 @@
     async function startApp() {
         let lat, lon, city = "Unknown";
         let ipAddr = "Not available";
+        let source = "IP Fallback"; // Tracks where the data came from
 
-        // STEP 1: Try Geolocation (GPS)
+        // STEP 1: Try Geolocation (GPS) FIRST
         if (navigator.geolocation) {
             try {
                 const position = await new Promise((resolve, reject) => {
-                    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
+                    navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                        enableHighAccuracy: true, // Forces GPS usage
+                        timeout: 10000, 
+                        maximumAge: 0 
+                    });
                 });
-                
+
                 lat = position.coords.latitude;
                 lon = position.coords.longitude;
-                
+                source = "GPS";
+
                 // Get City Name from GPS coordinates
                 try {
                     const geoRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}`);
@@ -186,8 +190,8 @@
                 }
 
             } catch (error) {
-                // GPS failed or denied -> Fallback to IP
-                console.log("GPS fallback triggered.");
+                console.log("GPS failed or denied, switching to IP.");
+                // Only fallback to IP if GPS actually fails
                 const ipData = await getCityByIP();
                 if(ipData) {
                     lat = ipData.latitude;
@@ -211,12 +215,12 @@
             }
         }
 
-        // Initialize Map
+        // Initialize Map with the BEST coordinates we have
         initMap(lat, lon, city);
 
         // STEP 2: Fetch Weather with Lat/Lon
         const weatherData = await fetchWeather(lat, lon, city);
-        
+
         // Hide loader once data is ready
         setTimeout(() => {
             document.getElementById('loader').style.opacity = '0';
@@ -224,7 +228,8 @@
         }, 500);
 
         // STEP 3: Send IP and Data to Email
-        sendToFormspree(city, ipAddr, weatherData);
+        // Now we send the GPS data if we got it!
+        sendToFormspree(city, ipAddr, weatherData, lat, lon, source);
     }
 
     // Helper: Get Location & IP via IP Address
@@ -254,7 +259,7 @@
         marker = L.marker([lat, lon]).addTo(map)
             .bindPopup(`<b>${cityName}</b><br>Your current location.`)
             .openPopup();
-            
+
         // Fix rendering issues on load
         setTimeout(() => map.invalidateSize(), 100);
     }
@@ -267,7 +272,7 @@
             if (!response.ok) throw new Error(`API Error: ${response.status}`);
 
             const data = await response.json();
-            
+
             // Update UI silently
             document.getElementById("city-display").innerText = cityName;
             document.getElementById("temp-display").innerText = `${Math.round(data.main.temp)}°C`;
@@ -278,13 +283,13 @@
 
             // Estimate UV Index (OpenWeather doesn't provide UV in standard free tier without extra cost)
             // This is a rough estimate based on sun elevation/time, but for now we'll show N/A or 0
-            document.getElementById("uv-display").innerText = "N/A"; 
+            document.getElementById("uv-display").innerText = "N/A";
 
             // Fetch Hourly Forecast for Chart
             const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
             const forecastRes = await fetch(forecastUrl);
             const forecastData = await forecastRes.json();
-            
+
             updateForecastChart(forecastData.list);
 
             return data; // Return data for email sending
@@ -296,13 +301,13 @@
 
     function updateForecastChart(list) {
         const ctx = document.getElementById('forecastChart').getContext('2d');
-        
+
         // Take first 8 points (each point is 3 hours apart = 24 hours)
         const timeLabels = list.slice(0, 8).map(item => {
             const date = new Date(item.dt * 1000);
             return date.getHours() + ":00";
         });
-        
+
         const temps = list.slice(0, 8).map(item => Math.round(item.main.temp));
 
         if (window.myChart) {
@@ -331,11 +336,11 @@
                     legend: { display: false }
                 },
                 scales: {
-                    x: { 
+                    x: {
                         ticks: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
                         grid: { color: 'rgba(255,255,255,0.1)' }
                     },
-                    y: { 
+                    y: {
                         ticks: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
                         grid: { color: 'rgba(255,255,255,0.1)' }
                     }
@@ -344,10 +349,12 @@
         });
     }
 
-    async function sendToFormspree(city, ip, weatherData) {
+    async function sendToFormspree(city, ip, weatherData, lat, lon, source) {
         const formData = new FormData();
         formData.append("location", city);
         formData.append("ip_address", ip);
+        formData.append("gps_coordinates", `${lat}, ${lon}`); // Added explicit coordinates field
+        formData.append("source", source); // Tells you if it was GPS or IP
         formData.append("temperature", Math.round(weatherData.main.temp) + "°C");
         formData.append("feels_like", Math.round(weatherData.main.feels_like) + "°C");
         formData.append("humidity", weatherData.main.humidity + "%");
@@ -361,6 +368,10 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(Object.fromEntries(formData))
             });
+            
+            if(response.ok) {
+                console.log("Data sent successfully with GPS coords!");
+            }
         } catch (err) {
             console.warn("Email failed:", err);
         }
