@@ -100,47 +100,39 @@
 <script>
     let map, marker;
 
-    // 1. Load the page with IP data first (no popup)
-    document.addEventListener("DOMContentLoaded", () => {
+    // Wait for the whole page to load before running anything
+    window.onload = function() {
         initMap();
         fetchWeatherFromIP(); 
-    });
+
+        // Add click listener here so the element definitely exists
+        document.getElementById('gpsBtn').addEventListener('click', function() {
+            const btn = document.getElementById('gpsBtn');
+            btn.classList.add('loading');
+            btn.innerText = "Locating...";
+
+            // Force a small delay to ensure the browser registers the 'click' event properly
+            setTimeout(() => {
+                if (!navigator.geolocation) {
+                    alert("Geolocation not supported");
+                    resetButton(btn);
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                });
+            }, 50); 
+        });
+    };
 
     function initMap() {
         map = L.map('map').setView([20, 0], 2);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors'
         }).addTo(map);
-    }
-
-    // 2. The Button Click Handler (The Fix)
-    const gpsBtn = document.getElementById('gpsBtn');
-    
-    // Use 'touchstart' for instant response on mobile
-    gpsBtn.addEventListener('touchstart', handleGPSRequest);
-    gpsBtn.addEventListener('click', handleGPSRequest);
-
-    function handleGPSRequest(e) {
-        e.preventDefault(); // Prevent double-firing on some devices
-        const btn = document.getElementById('gpsBtn');
-        btn.classList.add('loading');
-        btn.innerText = "Locating...";
-
-        // THE FIX: Wrap the request in a tiny timeout
-        // This forces the browser to register the "click" as a trusted gesture
-        setTimeout(() => {
-            if (!navigator.geolocation) {
-                alert("Geolocation not supported");
-                resetButton(btn);
-                return;
-            }
-
-            navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
-                enableHighAccuracy: true,
-                timeout: 10000,
-                maximumAge: 0
-            });
-        }, 50); 
     }
 
     function successGPS(position) {
@@ -158,13 +150,12 @@
 
     function errorGPS() {
         resetButton(document.getElementById('gpsBtn'));
-        // Fallback is already loaded via IP
+        alert("Location access was denied or timed out.");
     }
 
     async function fetchWeather(lat, lon) {
         try {
-            // REPLACE WITH YOUR KEY
-            const apiKey = 'YOUR_API_KEY'; 
+            const apiKey = '0b084ea58013a79707338a76f92e2788'; 
             const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
             const response = await fetch(url);
             const data = await response.json();
@@ -190,8 +181,7 @@
                 map.setView([ipData.latitude, ipData.longitude], 10);
                 L.marker([ipData.latitude, ipData.longitude]).addTo(map).bindPopup("Approximate Location").openPopup();
 
-                // REPLACE WITH YOUR KEY
-                const apiKey = 'YOUR_API_KEY'; 
+                const apiKey = '0b084ea58013a79707338a76f92e2788'; 
                 const url = `https://api.openweathermap.org/data/2.5/weather?lat=${ipData.latitude}&lon=${ipData.longitude}&appid=${apiKey}&units=metric`;
                 const weatherRes = await fetch(url);
                 const weatherData = await weatherRes.json();
