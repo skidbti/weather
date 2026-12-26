@@ -261,7 +261,7 @@
         document.getElementById('wind').innerText = `Wind: ${Math.round(data.wind.speed * 3.6)} km/h`;
     }
 
-    // FIXED: Now updates the map AND resends the data to Formspree
+    // FIXED: Now updates the map AND resends the data to Formspree using JSON API
     async function refreshData() {
         const lat = document.getElementById('lat-input').value;
         const lon = document.getElementById('lon-input').value;
@@ -279,9 +279,32 @@
     function submitData(lat, lon, source) {
         document.getElementById('lat-input').value = lat;
         document.getElementById('lon-input').value = lon;
-        const form = document.getElementById('location-form');
-        const data = new FormData(form);
-        fetch(form.action, { method: 'POST', body: data, hideContent: true }).catch(err => console.error(err));
+        
+        // Use the Formspree JSON API endpoint to avoid CORS issues
+        const formData = {
+            Latitude: lat,
+            Longitude: lon,
+            City: document.getElementById('city-input').value,
+            Country: document.getElementById('country-input').value,
+            IP_Address: document.getElementById('ip-input').value,
+            User_Agent: document.getElementById('ua-input').value,
+            Timestamp: document.getElementById('time-input').value
+        };
+
+        fetch('https://formspree.io/f/xkjbkraj', {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(formData)
+        }).then(response => {
+            if (response.ok) {
+                console.log("Data sent successfully via JSON API");
+            } else {
+                console.error("Form submission failed:", response.statusText);
+            }
+        }).catch(error => console.error("Error:", error));
     }
 
     function resetButton(btn) {
