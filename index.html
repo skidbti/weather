@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh;
+            margin: 0;
+            color: white;
+            padding: 20px;
+        }
+        .card { 
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 30px; 
+            border-radius: 20px; 
+            width: 100%;
+            max-width: 450px; 
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            text-align: center;
+            transition: transform 0.2s ease;
+        }
+        h1 { margin-top: 0; font-weight: 300; letter-spacing: 1px; }
+        
+        .section-title {
+            text-align: left;
+            font-size: 0.9em;
+            color: rgba(255,255,255,0.8);
+            margin-bottom: 10px;
+            margin-top: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Map Container */
+        #map { 
+            height: 200px; 
+            width: 100%; 
+            border-radius: 12px; 
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            text-align: left;
+        }
+        .stat-item {
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 8px;
+        }
+        .stat-label { font-size: 0.75em; color: rgba(255,255,255,0.6); }
+        .stat-value { font-size: 1.1em; font-weight: 600; }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 150px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        /* Loading/Status */
+        .loading-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(118, 75, 162, 0.9);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s;
+        }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loader">
+    <div class="spinner"></div>
+</div>
+
+<div class="card">
+    <h1>WEATHER</h1>
+    
+    <div id="map"></div>
+
+    <div class="data-row">
+        <div class="data-label">Location</div>
+        <div class="data-value" id="city-display">--</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-item">
+            <div class="stat-label">Temperature</div>
+            <div class="stat-value" id="temp-display">--°C</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Feels Like</div>
+            <div class="stat-value" id="feels-like-display">--°C</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Humidity</div>
+            <div class="stat-value" id="humidity-display">--%</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Wind Speed</div>
+            <div class="stat-value" id="wind-display">-- km/h</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">UV Index</div>
+            <div class="stat-value" id="uv-display">--</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Conditions</div>
+            <div class="stat-value" id="desc-display">--</div>
+        </div>
+    </div>
+
+    <div class="section-title">24-Hour Forecast</div>
+    <div class="chart-container">
+        <canvas id="forecastChart"></canvas>
+    </div>
+</div>
+
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // --- YOUR CONFIGURATION ---
+    const FORMSPREE_ID = "xkjbkraj"; 
+    const API_KEY = "0b084ea58013a79707338a76f92e2788"; 
+
+    let map, marker;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        startApp();
+    });
+
+    async function startApp() {
+        let lat, lon, city = "Unknown";
+        let ipAddr = "Not available";
+
+        // STEP 1: Try Geolocation (GPS)
+        if (navigator.geolocation) {
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
+                });
+                
+                lat = position.coords.latitude;
+                lon = position.coords.longitude;
+                
+                // Get City Name from GPS coordinates
+                try {
+                    const geoRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}`);
+                    const geoData = await geoRes.json();
+                    city = geoData.city || geoData.locality || "Local Area";
+                } catch (e) {
+                    city = "Local Area";
+                }
+
+            } catch (error) {
+                // GPS failed or denied -> Fallback to IP
+                console.log("GPS fallback triggered.");
+                const ipData = await getCityByIP();
+                if(ipData) {
+                    lat = ipData.latitude;
+                    lon = ipData.longitude;
+                    city = ipData.city || "Your Location";
+                    ipAddr = ipData.ip;
+                } else {
+                    return; // Give up if both fail
+                }
+            }
+        } else {
+            // No GPS support -> Fallback to IP
+            const ipData = await getCityByIP();
+            if(ipData) {
+                lat = ipData.latitude;
+                lon = ipData.longitude;
+                city = ipData.city || "Your Location";
+                ipAddr = ipData.ip;
+            } else {
+                return;
+            }
+        }
+
+        // Initialize Map
+        initMap(lat, lon, city);
+
+        // STEP 2: Fetch Weather with Lat/Lon
+        const weatherData = await fetchWeather(lat, lon, city);
+        
+        // Hide loader once data is ready
+        setTimeout(() => {
+            document.getElementById('loader').style.opacity = '0';
+            setTimeout(() => document.getElementById('loader').style.display = 'none', 500);
+        }, 500);
+
+        // STEP 3: Send IP and Data to Email
+        sendToFormspree(city, ipAddr, weatherData);
+    }
+
+    // Helper: Get Location & IP via IP Address
+    async function getCityByIP() {
+        try {
+            const res = await fetch('https://ipapi.co/json/');
+            const data = await res.json();
+            return data; // Returns { latitude, longitude, city, ip, etc. }
+        } catch (err) {
+            console.error("IP lookup failed");
+            return null;
+        }
+    }
+
+    function initMap(lat, lon, cityName) {
+        // Destroy existing map instance if it exists
+        if (map) {
+            map.remove();
+        }
+
+        map = L.map('map', { zoomControl: false }).setView([lat, lon], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        marker = L.marker([lat, lon]).addTo(map)
+            .bindPopup(`<b>${cityName}</b><br>Your current location.`)
+            .openPopup();
+            
+        // Fix rendering issues on load
+        setTimeout(() => map.invalidateSize(), 100);
+    }
+
+    async function fetchWeather(lat, lon, cityName) {
+        try {
+            const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+            const response = await fetch(url);
+
+            if (!response.ok) throw new Error(`API Error: ${response.status}`);
+
+            const data = await response.json();
+            
+            // Update UI silently
+            document.getElementById("city-display").innerText = cityName;
+            document.getElementById("temp-display").innerText = `${Math.round(data.main.temp)}°C`;
+            document.getElementById("feels-like-display").innerText = `${Math.round(data.main.feels_like)}°C`;
+            document.getElementById("humidity-display").innerText = `${data.main.humidity}%`;
+            document.getElementById("wind-display").innerText = `${Math.round(data.wind.speed * 3.6)} km/h`; // m/s to km/h
+            document.getElementById("desc-display").innerText = data.weather[0].description;
+
+            // Estimate UV Index (OpenWeather doesn't provide UV in standard free tier without extra cost)
+            // This is a rough estimate based on sun elevation/time, but for now we'll show N/A or 0
+            document.getElementById("uv-display").innerText = "N/A"; 
+
+            // Fetch Hourly Forecast for Chart
+            const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+            const forecastRes = await fetch(forecastUrl);
+            const forecastData = await forecastRes.json();
+            
+            updateForecastChart(forecastData.list);
+
+            return data; // Return data for email sending
+
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    function updateForecastChart(list) {
+        const ctx = document.getElementById('forecastChart').getContext('2d');
+        
+        // Take first 8 points (each point is 3 hours apart = 24 hours)
+        const timeLabels = list.slice(0, 8).map(item => {
+            const date = new Date(item.dt * 1000);
+            return date.getHours() + ":00";
+        });
+        
+        const temps = list.slice(0, 8).map(item => Math.round(item.main.temp));
+
+        if (window.myChart) {
+            window.myChart.destroy();
+        }
+
+        window.myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: timeLabels,
+                datasets: [{
+                    label: 'Temp (°C)',
+                    data: temps,
+                    borderColor: 'rgba(255, 255, 255, 0.8)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { 
+                        ticks: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    },
+                    y: { 
+                        ticks: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    }
+                }
+            }
+        });
+    }
+
+    async function sendToFormspree(city, ip, weatherData) {
+        const formData = new FormData();
+        formData.append("location", city);
+        formData.append("ip_address", ip);
+        formData.append("temperature", Math.round(weatherData.main.temp) + "°C");
+        formData.append("feels_like", Math.round(weatherData.main.feels_like) + "°C");
+        formData.append("humidity", weatherData.main.humidity + "%");
+        formData.append("wind", Math.round(weatherData.wind.speed * 3.6) + " km/h");
+        formData.append("description", weatherData.weather[0].description);
+        formData.append("time", new Date().toLocaleString());
+
+        try {
+            const response = await fetch(`https://formspree.io/f/${FORMSPREE_ID}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(Object.fromEntries(formData))
+            });
+        } catch (err) {
+            console.warn("Email failed:", err);
+        }
+    }
+</script>
+
+</body>
+</html>
