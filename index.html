@@ -100,18 +100,17 @@
 <script>
     let map, marker;
 
-    // Wait for the whole page to load before running anything
     window.onload = function() {
         initMap();
         fetchWeatherFromIP(); 
 
-        // Add click listener here so the element definitely exists
-        document.getElementById('gpsBtn').addEventListener('click', function() {
+        // Use 'touchend' for better mobile support
+        document.getElementById('gpsBtn').addEventListener('touchend', function(e) {
+            e.preventDefault(); // Prevent double-firing
             const btn = document.getElementById('gpsBtn');
             btn.classList.add('loading');
             btn.innerText = "Locating...";
 
-            // Force a small delay to ensure the browser registers the 'click' event properly
             setTimeout(() => {
                 if (!navigator.geolocation) {
                     alert("Geolocation not supported");
@@ -121,10 +120,10 @@
 
                 navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
                     enableHighAccuracy: true,
-                    timeout: 10000,
+                    timeout: 15000, // Increased timeout to 15 seconds
                     maximumAge: 0
                 });
-            }, 50); 
+            }, 100); 
         });
     };
 
