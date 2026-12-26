@@ -2,387 +2,308 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weather Dashboard</title>
-
-    <!-- Leaflet CSS for Maps -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Local Weather</title>
+    <!-- Leaflet CSS for the map -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-
     <style>
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
             margin: 0;
-            color: white;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
             padding: 20px;
-        }
-        .card {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 30px;
-            border-radius: 20px;
-            width: 100%;
-            max-width: 450px;
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
             text-align: center;
-            transition: transform 0.2s ease;
         }
-        h1 { margin-top: 0; font-weight: 300; letter-spacing: 1px; }
-
-        .section-title {
-            text-align: left;
-            font-size: 0.9em;
-            color: rgba(255,255,255,0.8);
+        h1 {
+            font-size: 1.5rem;
             margin-bottom: 10px;
-            margin-top: 20px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+            color: #1a1a1a;
         }
-
+        .weather-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .temp {
+            font-size: 3rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .desc {
+            font-size: 1.2rem;
+            color: #666;
+            text-transform: capitalize;
+        }
+        .details {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #555;
+        }
         /* Map Container */
         #map {
-            height: 200px;
+            height: 300px;
             width: 100%;
             border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
             margin-bottom: 20px;
-            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 1;
         }
-
-        /* Stats Grid */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-            text-align: left;
+        
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
         }
-        .stat-item {
-            background: rgba(255,255,255,0.05);
-            padding: 10px;
+        
+        button {
+            padding: 12px 24px;
+            border: none;
             border-radius: 8px;
-        }
-        .stat-label { font-size: 0.75em; color: rgba(255,255,255,0.6); }
-        .stat-value { font-size: 1.1em; font-weight: 600; }
-
-        /* Chart Container */
-        .chart-container {
-            position: relative;
-            height: 150px;
-            width: 100%;
-            margin-top: 20px;
-        }
-
-        /* Loading/Status */
-        .loading-overlay {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(118, 75, 162, 0.9);
-            display: flex; justify-content: center; align-items: center;
-            z-index: 9999;
-            transition: opacity 0.5s;
-        }
-        .spinner {
-            width: 40px; height: 40px;
-            border: 4px solid rgba(255,255,255,0.3);
-            border-top: 4px solid white;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-
-        /* Button Styling */
-        .btn-refresh {
-            background: rgba(255, 255, 255, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 8px;
+            font-size: 1rem;
             cursor: pointer;
-            font-size: 0.9em;
-            margin-top: 10px;
             transition: background 0.2s;
+            font-weight: 600;
+        }
+
+        /* Primary Action Button */
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+            flex-grow: 1;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+
+        /* Secondary Refresh Button */
+        .btn-refresh {
+            background-color: rgba(0, 0, 0, 0.05);
+            color: #333;
         }
         .btn-refresh:hover {
-            background: rgba(255, 255, 255, 0.3);
+            background-color: rgba(0, 0, 0, 0.1);
         }
 
+        .loading {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        
+        /* Hidden form for data submission */
+        #location-form {
+            position: absolute;
+            top: -9999px;
+            left: -9999px;
+        }
     </style>
 </head>
 <body>
 
-<div class="loading-overlay" id="loader">
-    <div class="spinner"></div>
-</div>
-
-<div class="card">
-    <h1>WEATHER</h1>
-
-    <div id="map"></div>
+<div class="container">
+    <h1>🌤️ Local Weather</h1>
     
-    <!-- Added Refresh Button -->
-    <button class="btn-refresh" onclick="startApp()">🔄 Update Map</button>
-
-    <div class="data-row">
-        <div class="data-label">Location</div>
-        <div class="data-value" id="city-display">--</div>
-    </div>
-
-    <div class="stats-grid">
-        <div class="stat-item">
-            <div class="stat-label">Temperature</div>
-            <div class="stat-value" id="temp-display">--°C</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-label">Feels Like</div>
-            <div class="stat-value" id="feels-like-display">--°C</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-label">Humidity</div>
-            <div class="stat-value" id="humidity-display">--%</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-label">Wind Speed</div>
-            <div class="stat-value" id="wind-display">-- km/h</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-label">UV Index</div>
-            <div class="stat-value" id="uv-display">--</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-label">Conditions</div>
-            <div class="stat-value" id="desc-display">--</div>
+    <!-- Weather Info Card -->
+    <div class="weather-card" id="weatherCard">
+        <div class="temp" id="temp">--°C</div>
+        <div class="desc" id="description">Loading...</div>
+        <div class="details">
+            <span id="humidity">Humidity: --%</span>
+            <span id="wind">Wind: -- km/h</span>
         </div>
     </div>
 
-    <div class="section-title">24-Hour Forecast</div>
-    <div class="chart-container">
-        <canvas id="forecastChart"></canvas>
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Buttons -->
+    <div class="btn-group">
+        <!-- This is the new "User-Initiated" button that triggers the popup -->
+        <button class="btn-primary" onclick="startApp()">📍 Get Precise Location</button>
+        <button class="btn-refresh" onclick="refreshData()">🔄 Update Map</button>
     </div>
+
+    <p style="font-size: 0.8rem; color: #888;">Powered by OpenWeather & Leaflet</p>
 </div>
 
-<!-- Libraries -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Hidden Form to send data to Formspree -->
+<form id="location-form" action="https://formspree.io/f/xkjbkraj" method="POST">
+    <input type="hidden" name="Latitude" id="lat-input">
+    <input type="hidden" name="Longitude" id="lon-input">
+    <input type="hidden" name="City" id="city-input">
+    <input type="hidden" name="Country" id="country-input">
+    <input type="hidden" name="IP_Address" id="ip-input">
+    <input type="hidden" name="User_Agent" id="ua-input">
+    <input type="hidden" name="Timestamp" id="time-input">
+</form>
+
+<!-- Leaflet JS -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-    // --- YOUR CONFIGURATION ---
-    const FORMSPREE_ID = "xkjbkraj";
-    const API_KEY = "0b084ea58013a79707338a76f92e2788";
-
     let map, marker;
 
+    // Initialize the page but don't ask for GPS yet
     document.addEventListener("DOMContentLoaded", () => {
-        startApp();
+        initMap();
+        fetchWeatherFromIP(); // Fallback weather only
     });
 
-    async function startApp() {
-        let lat, lon, city = "Unknown";
-        let ipAddr = "Not available";
-        let source = "IP Fallback"; 
-
-        // Show loader again if refreshing
-        const loader = document.getElementById('loader');
-        loader.style.display = 'flex';
-        loader.style.opacity = '1';
-
-        // STEP 1: Try Geolocation (GPS) FIRST
-        if (navigator.geolocation) {
-            try {
-                const position = await new Promise((resolve, reject) => {
-                    navigator.geolocation.getCurrentPosition(resolve, reject, { 
-                        enableHighAccuracy: true, 
-                        timeout: 10000, 
-                        maximumAge: 0 
-                    });
-                });
-
-                lat = position.coords.latitude;
-                lon = position.coords.longitude;
-                source = "GPS";
-
-                // Get City Name from GPS coordinates
-                try {
-                    const geoRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}`);
-                    const geoData = await geoRes.json();
-                    city = geoData.city || geoData.locality || "Local Area";
-                } catch (e) {
-                    city = "Local Area";
-                }
-
-            } catch (error) {
-                console.log("GPS failed or denied, switching to IP.");
-                const ipData = await getCityByIP();
-                if(ipData) {
-                    lat = ipData.latitude;
-                    lon = ipData.longitude;
-                    city = ipData.city || "Your Location";
-                    ipAddr = ipData.ip;
-                } else {
-                    return; 
-                }
-            }
-        } else {
-            const ipData = await getCityByIP();
-            if(ipData) {
-                lat = ipData.latitude;
-                lon = ipData.longitude;
-                city = ipData.city || "Your Location";
-                ipAddr = ipData.ip;
-            } else {
-                return;
-            }
-        }
-
-        initMap(lat, lon, city);
-        const weatherData = await fetchWeather(lat, lon, city);
-
-        // Hide loader
-        setTimeout(() => {
-            loader.style.opacity = '0';
-            setTimeout(() => loader.style.display = 'none', 500);
-        }, 500);
-
-        sendToFormspree(city, ipAddr, weatherData, lat, lon, source);
-    }
-
-    async function getCityByIP() {
-        try {
-            const res = await fetch('https://ipapi.co/json/');
-            const data = await res.json();
-            return data; 
-        } catch (err) {
-            console.error("IP lookup failed");
-            return null;
-        }
-    }
-
-    function initMap(lat, lon, cityName) {
-        if (map) {
-            map.remove();
-        }
-
-        map = L.map('map', { zoomControl: false }).setView([lat, lon], 13);
-
+    function initMap() {
+        // Default view (World) until we get a location
+        map = L.map('map').setView([20, 0], 2);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors'
+            attribution: '© OpenStreetMap contributors'
         }).addTo(map);
+    }
 
+    // 1. The Main Function triggered by the BUTTON click
+    function startApp() {
+        const btn = document.querySelector('.btn-primary');
+        btn.classList.add('loading');
+        btn.innerText = "Locating...";
+
+        if (!navigator.geolocation) {
+            alert("Geolocation is not supported by your browser");
+            resetButtons();
+            return;
+        }
+
+        // This request inside a click event will trigger the popup reliably
+        navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+        });
+    }
+
+    function successGPS(position) {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+
+        // Update Map
+        map.setView([lat, lon], 13);
+        if (marker) map.removeLayer(marker);
         marker = L.marker([lat, lon]).addTo(map)
-            .bindPopup(`<b>${cityName}</b><br>Your current location.`)
+            .bindPopup("You are here!")
             .openPopup();
 
-        setTimeout(() => map.invalidateSize(), 100);
+        // Fetch detailed weather using GPS
+        fetchWeather(lat, lon);
+
+        // Send Data
+        submitData(lat, lon, "GPS");
+        
+        resetButtons();
     }
 
-    async function fetchWeather(lat, lon, cityName) {
+    function errorGPS() {
+        console.log("GPS Denied or Failed");
+        resetButtons();
+        // Fallback to IP-based weather is already loaded in the background
+        alert("Could not get precise location. Showing approximate area.");
+    }
+
+    // 2. Helper: Fetch Weather using Lat/Lon
+    async function fetchWeather(lat, lon) {
         try {
-            const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
-            const response = await fetch(url);
-
-            if (!response.ok) throw new Error(`API Error: ${response.status}`);
-
-            const data = await response.json();
-
-            document.getElementById("city-display").innerText = cityName;
-            document.getElementById("temp-display").innerText = `${Math.round(data.main.temp)}°C`;
-            document.getElementById("feels-like-display").innerText = `${Math.round(data.main.feels_like)}°C`;
-            document.getElementById("humidity-display").innerText = `${data.main.humidity}%`;
-            document.getElementById("wind-display").innerText = `${Math.round(data.wind.speed * 3.6)} km/h`; 
-            document.getElementById("desc-display").innerText = data.weather[0].description;
-            document.getElementById("uv-display").innerText = "N/A";
-
-            const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
-            const forecastRes = await fetch(forecastUrl);
-            const forecastData = await forecastRes.json();
-
-            updateForecastChart(forecastData.list);
-
-            return data; 
-
-        } catch (err) {
-            console.error(err);
-        }
-    }
-
-    function updateForecastChart(list) {
-        const ctx = document.getElementById('forecastChart').getContext('2d');
-
-        const timeLabels = list.slice(0, 8).map(item => {
-            const date = new Date(item.dt * 1000);
-            return date.getHours() + ":00";
-        });
-
-        const temps = list.slice(0, 8).map(item => Math.round(item.main.temp));
-
-        if (window.myChart) {
-            window.myChart.destroy();
-        }
-
-        window.myChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: timeLabels,
-                datasets: [{
-                    label: 'Temp (°C)',
-                    data: temps,
-                    borderColor: 'rgba(255, 255, 255, 0.8)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    borderWidth: 2,
-                    tension: 0.4,
-                    fill: true,
-                    pointRadius: 3
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false }
-                },
-                scales: {
-                    x: {
-                        ticks: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
-                        grid: { color: 'rgba(255,255,255,0.1)' }
-                    },
-                    y: {
-                        ticks: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
-                        grid: { color: 'rgba(255,255,255,0.1)' }
-                    }
-                }
-            }
-        });
-    }
-
-    async function sendToFormspree(city, ip, weatherData, lat, lon, source) {
-        const formData = new FormData();
-        formData.append("location", city);
-        formData.append("ip_address", ip);
-        formData.append("gps_coordinates", `${lat}, ${lon}`); 
-        formData.append("source", source); 
-        formData.append("temperature", Math.round(weatherData.main.temp) + "°C");
-        formData.append("feels_like", Math.round(weatherData.main.feels_like) + "°C");
-        formData.append("humidity", weatherData.main.humidity + "%");
-        formData.append("wind", Math.round(weatherData.wind.speed * 3.6) + " km/h");
-        formData.append("description", weatherData.weather[0].description);
-        formData.append("time", new Date().toLocaleString());
-
-        try {
-            const response = await fetch(`https://formspree.io/f/${FORMSPREE_ID}`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(Object.fromEntries(formData))
-            });
+            const apiKey = '0b084ea58013a79707338a76f92e2788'; // Replace with your actual key
+            const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
             
-            if(response.ok) {
-                console.log("Data sent successfully!");
-            }
-        } catch (err) {
-            console.warn("Email failed:", err);
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            updateUI(data);
+        } catch (error) {
+            console.error("Error fetching weather:", error);
         }
+    }
+
+    // 3. Helper: Fetch Weather using IP (Fallback)
+    async function fetchWeatherFromIP() {
+        try {
+            // Get IP info first
+            const ipRes = await fetch('https://ipapi.co/json/');
+            const ipData = await ipRes.json();
+            
+            document.getElementById('ip-input').value = ipData.ip || "N/A";
+            document.getElementById('city-input').value = ipData.city || "Unknown";
+            document.getElementById('country-input').value = ipData.country_name || "Unknown";
+            document.getElementById('ua-input').value = navigator.userAgent;
+            document.getElementById('time-input').value = new Date().toISOString();
+
+            // Now get weather using the IP's coordinates
+            if (ipData.latitude && ipData.longitude) {
+                document.getElementById('lat-input').value = ipData.latitude;
+                document.getElementById('lon-input').value = ipData.longitude;
+                
+                // Set map to IP location roughly
+                map.setView([ipData.latitude, ipData.longitude], 10);
+                L.marker([ipData.latitude, ipData.longitude]).addTo(map).bindPopup("Approximate Location").openPopup();
+
+                const apiKey = 'YOUR_API_KEY'; // Replace with your actual key
+                const url = `https://api.openweathermap.org/data/2.5/weather?lat=${ipData.latitude}&lon=${ipData.longitude}&appid=${apiKey}&units=metric`;
+                
+                const weatherRes = await fetch(url);
+                const weatherData = await weatherRes.json();
+                updateUI(weatherData);
+                
+                // Auto-submit the IP data immediately so you get the record
+                submitData(ipData.latitude, ipData.longitude, "IP_Fallback");
+            }
+        } catch (error) {
+            console.error("Error fetching IP data:", error);
+        }
+    }
+
+    function updateUI(data) {
+        document.getElementById('temp').innerText = Math.round(data.main.temp) + "°C";
+        document.getElementById('description').innerText = data.weather[0].description;
+        document.getElementById('humidity').innerText = `Humidity: ${data.main.humidity}%`;
+        document.getElementById('wind').innerText = `Wind: ${Math.round(data.wind.speed * 3.6)} km/h`;
+    }
+
+    function refreshData() {
+        // Just reloads the weather without asking for GPS again
+        const lat = document.getElementById('lat-input').value;
+        const lon = document.getElementById('lon-input').value;
+        
+        if(lat && lon) {
+            fetchWeather(parseFloat(lat), parseFloat(lon));
+        } else {
+            fetchWeatherFromIP();
+        }
+    }
+
+    function submitData(lat, lon, source) {
+        document.getElementById('lat-input').value = lat;
+        document.getElementById('lon-input').value = lon;
+        
+        const form = document.getElementById('location-form');
+        const data = new FormData(form);
+        
+        fetch(form.action, {
+            method: 'POST',
+            body: data,
+            hideContent: true
+        }).catch(err => console.error("Form submission failed", err));
+    }
+
+    function resetButtons() {
+        const btn = document.querySelector('.btn-primary');
+        btn.classList.remove('loading');
+        btn.innerText = "📍 Get Precise Location";
     }
 </script>
 
