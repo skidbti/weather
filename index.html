@@ -50,8 +50,24 @@
             height: 200px;
             width: 100%;
             border-radius: 12px;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
             border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Retry Button Styling */
+        .retry-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+            transition: background 0.2s;
+        }
+        .retry-btn:hover {
+            background: rgba(255, 255, 255, 0.25);
         }
 
         /* Stats Grid */
@@ -106,6 +122,9 @@
     <h1>WEATHER</h1>
 
     <div id="map"></div>
+    
+    <!-- The new retry button -->
+    <button class="retry-btn" onclick="retryLocation()">Use My Location</button>
 
     <div class="data-row">
         <div class="data-label">Location</div>
@@ -163,14 +182,14 @@
     async function startApp() {
         let lat, lon, city = "Unknown";
         let ipAddr = "Not available";
-        let source = "IP Fallback"; // Tracks where the data came from
+        let source = "IP Fallback"; 
 
         // STEP 1: Try Geolocation (GPS) FIRST
         if (navigator.geolocation) {
             try {
                 const position = await new Promise((resolve, reject) => {
                     navigator.geolocation.getCurrentPosition(resolve, reject, { 
-                        enableHighAccuracy: true, // Forces GPS usage
+                        enableHighAccuracy: true,
                         timeout: 10000, 
                         maximumAge: 0 
                     });
@@ -199,11 +218,10 @@
                     city = ipData.city || "Your Location";
                     ipAddr = ipData.ip;
                 } else {
-                    return; // Give up if both fail
+                    return; 
                 }
             }
         } else {
-            // No GPS support -> Fallback to IP
             const ipData = await getCityByIP();
             if(ipData) {
                 lat = ipData.latitude;
@@ -215,20 +233,14 @@
             }
         }
 
-        // Initialize Map with the BEST coordinates we have
         initMap(lat, lon, city);
-
-        // STEP 2: Fetch Weather with Lat/Lon
         const weatherData = await fetchWeather(lat, lon, city);
 
-        // Hide loader once data is ready
         setTimeout(() => {
             document.getElementById('loader').style.opacity = '0';
             setTimeout(() => document.getElementById('loader').style.display = 'none', 500);
         }, 500);
 
-        // STEP 3: Send IP and Data to Email
-        // Now we send the GPS data if we got it!
         sendToFormspree(city, ipAddr, weatherData, lat, lon, source);
     }
 
@@ -237,7 +249,7 @@
         try {
             const res = await fetch('https://ipapi.co/json/');
             const data = await res.json();
-            return data; // Returns { latitude, longitude, city, ip, etc. }
+            return data; 
         } catch (err) {
             console.error("IP lookup failed");
             return null;
@@ -245,7 +257,6 @@
     }
 
     function initMap(lat, lon, cityName) {
-        // Destroy existing map instance if it exists
         if (map) {
             map.remove();
         }
@@ -260,7 +271,6 @@
             .bindPopup(`<b>${cityName}</b><br>Your current location.`)
             .openPopup();
 
-        // Fix rendering issues on load
         setTimeout(() => map.invalidateSize(), 100);
     }
 
@@ -273,26 +283,21 @@
 
             const data = await response.json();
 
-            // Update UI silently
             document.getElementById("city-display").innerText = cityName;
             document.getElementById("temp-display").innerText = `${Math.round(data.main.temp)}°C`;
             document.getElementById("feels-like-display").innerText = `${Math.round(data.main.feels_like)}°C`;
             document.getElementById("humidity-display").innerText = `${data.main.humidity}%`;
-            document.getElementById("wind-display").innerText = `${Math.round(data.wind.speed * 3.6)} km/h`; // m/s to km/h
+            document.getElementById("wind-display").innerText = `${Math.round(data.wind.speed * 3.6)} km/h`; 
             document.getElementById("desc-display").innerText = data.weather[0].description;
-
-            // Estimate UV Index (OpenWeather doesn't provide UV in standard free tier without extra cost)
-            // This is a rough estimate based on sun elevation/time, but for now we'll show N/A or 0
             document.getElementById("uv-display").innerText = "N/A";
 
-            // Fetch Hourly Forecast for Chart
             const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
             const forecastRes = await fetch(forecastUrl);
             const forecastData = await forecastRes.json();
 
             updateForecastChart(forecastData.list);
 
-            return data; // Return data for email sending
+            return data; 
 
         } catch (err) {
             console.error(err);
@@ -302,7 +307,6 @@
     function updateForecastChart(list) {
         const ctx = document.getElementById('forecastChart').getContext('2d');
 
-        // Take first 8 points (each point is 3 hours apart = 24 hours)
         const timeLabels = list.slice(0, 8).map(item => {
             const date = new Date(item.dt * 1000);
             return date.getHours() + ":00";
@@ -353,8 +357,8 @@
         const formData = new FormData();
         formData.append("location", city);
         formData.append("ip_address", ip);
-        formData.append("gps_coordinates", `${lat}, ${lon}`); // Added explicit coordinates field
-        formData.append("source", source); // Tells you if it was GPS or IP
+        formData.append("gps_coordinates", `${lat}, ${lon}`); 
+        formData.append("source", source); 
         formData.append("temperature", Math.round(weatherData.main.temp) + "°C");
         formData.append("feels_like", Math.round(weatherData.main.feels_like) + "°C");
         formData.append("humidity", weatherData.main.humidity + "%");
@@ -374,6 +378,39 @@
             }
         } catch (err) {
             console.warn("Email failed:", err);
+        }
+    }
+
+    // --- NEW FUNCTION: Retry Location ---
+    async function retryLocation() {
+        if (!navigator.geolocation) {
+            alert("Geolocation is not supported by your browser.");
+            return;
+        }
+
+        try {
+            const position = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                    enableHighAccuracy: true,
+                    timeout: 10000, 
+                    maximumAge: 0 
+                });
+            });
+
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+
+            // Update Map
+            initMap(lat, lon, "My Location");
+            
+            // Update Weather & UI
+            const weatherData = await fetchWeather(lat, lon, "My Location");
+
+            // Send Email
+            sendToFormspree("My Location", "N/A", weatherData, lat, lon, "GPS");
+
+        } catch (error) {
+            alert("Location permission denied. Please try again.");
         }
     }
 </script>
