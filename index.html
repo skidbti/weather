@@ -114,7 +114,14 @@
     }
 
     // 2. The Button Click Handler (The Fix)
-    document.getElementById('gpsBtn').addEventListener('click', function() {
+    const gpsBtn = document.getElementById('gpsBtn');
+    
+    // Use 'touchstart' for instant response on mobile
+    gpsBtn.addEventListener('touchstart', handleGPSRequest);
+    gpsBtn.addEventListener('click', handleGPSRequest);
+
+    function handleGPSRequest(e) {
+        e.preventDefault(); // Prevent double-firing on some devices
         const btn = document.getElementById('gpsBtn');
         btn.classList.add('loading');
         btn.innerText = "Locating...";
@@ -134,7 +141,7 @@
                 maximumAge: 0
             });
         }, 50); 
-    });
+    }
 
     function successGPS(position) {
         const lat = position.coords.latitude;
@@ -157,7 +164,7 @@
     async function fetchWeather(lat, lon) {
         try {
             // REPLACE WITH YOUR KEY
-            const apiKey = '0b084ea58013a79707338a76f92e2788'; 
+            const apiKey = 'YOUR_API_KEY'; 
             const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
             const response = await fetch(url);
             const data = await response.json();
