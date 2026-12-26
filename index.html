@@ -2,59 +2,119 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Local Weather</title>
     
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
     <style>
+        :root {
+            --primary: #3b82f6;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+        }
+
         body { 
             margin: 0; 
             padding: 0; 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-            background-color: #f0f2f5; 
-            color: #333; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            background: var(--bg-gradient); 
+            color: var(--text-main); 
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
         }
+
         .container { 
-            max-width: 600px; 
-            margin: 0 auto; 
+            width: 100%; 
+            max-width: 480px; 
             padding: 20px; 
-            text-align: center; 
+            box-sizing: border-box;
         }
-        h1 { font-size: 1.5rem; margin-bottom: 10px; }
+
+        h1 { 
+            font-size: 1.4rem; 
+            margin: 0 0 15px 0; 
+            color: white;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        /* Glassmorphism Card */
         .weather-card { 
-            background: white; 
-            border-radius: 12px; 
-            padding: 20px; 
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1); 
+            background: var(--card-bg); 
+            border-radius: 20px; 
+            padding: 25px; 
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
             margin-bottom: 20px; 
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
         }
-        .temp { font-size: 3rem; font-weight: bold; margin: 10px 0; }
-        .desc { font-size: 1.2rem; color: #666; text-transform: capitalize; }
-        .details { display: flex; justify-content: space-around; margin-top: 15px; font-size: 0.9rem; color: #555; }
-        #map { height: 300px; width: 100%; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+
+        .temp { font-size: 3.5rem; font-weight: 800; margin: 5px 0; color: var(--primary); }
+        .desc { font-size: 1.1rem; color: var(--text-muted); text-transform: capitalize; margin-bottom: 20px; }
         
-        /* Button Styling */
-        .btn-group { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        .details { 
+            display: flex; 
+            justify-content: space-between; 
+            padding-top: 15px; 
+            border-top: 1px solid #eee;
+            font-size: 0.9rem; 
+            color: var(--text-main);
+        }
+
+        /* Map Styling */
+        #map { 
+            height: 250px; 
+            width: 100%; 
+            border-radius: 20px; 
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
+            margin-bottom: 20px;
+            z-index: 1;
+        }
+
+        /* Buttons */
+        .btn-group { display: flex; gap: 12px; }
+        
         button { 
-            padding: 12px 24px; 
+            flex-grow: 1;
+            padding: 16px; 
             border: none; 
-            border-radius: 8px; 
+            border-radius: 12px; 
             font-size: 1rem; 
             cursor: pointer; 
-            transition: background 0.2s; 
+            transition: all 0.2s ease; 
             font-weight: 600; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
+
         .btn-primary { 
-            background-color: #007bff; 
+            background-color: var(--primary); 
             color: white; 
-            flex-grow: 1; 
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
         }
-        .btn-primary:hover { background-color: #0056b3; }
-        .btn-refresh { background-color: rgba(0, 0, 0, 0.05); color: #333; }
-        .loading { opacity: 0.5; pointer-events: none; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4); }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-refresh { 
+            background-color: white; 
+            color: var(--text-main); 
+            flex-grow: 0.4;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .btn-refresh:hover { background-color: #f3f4f6; }
+
+        .loading { opacity: 0.7; pointer-events: none; }
         
+        .footer { text-align: center; font-size: 0.75rem; color: rgba(255,255,255,0.6); margin-top: 20px; }
+
         /* Hide form */
         #location-form { position: absolute; top: -9999px; left: -9999px; }
     </style>
@@ -66,7 +126,7 @@
     
     <div class="weather-card" id="weatherCard">
         <div class="temp" id="temp">--°C</div>
-        <div class="desc" id="description">Loading...</div>
+        <div class="desc" id="description">Waiting for location...</div>
         <div class="details">
             <span id="humidity">Humidity: --%</span>
             <span id="wind">Wind: -- km/h</span>
@@ -78,10 +138,10 @@
     <div class="btn-group">
         <!-- This button triggers the popup -->
         <button class="btn-primary" id="gpsBtn">📍 Get Precise Location</button>
-        <button class="btn-refresh" onclick="refreshData()">🔄 Update Map</button>
+        <button class="btn-refresh" id="refreshBtn">🔄 Update</button>
     </div>
 
-    <p style="font-size: 0.8rem; color: #888;">Powered by OpenWeather & Leaflet</p>
+    <div class="footer">Powered by OpenWeather & Leaflet</div>
 </div>
 
 <!-- Hidden Form for Spree Submission -->
@@ -105,28 +165,31 @@
         initMap();
         fetchWeatherFromIP(); 
 
-        // Use 'touchend' for better mobile support
-        document.getElementById('gpsBtn').addEventListener('touchend', function(e) {
-            e.preventDefault(); // Prevent double-firing
-            const btn = document.getElementById('gpsBtn');
-            btn.classList.add('loading');
-            btn.innerText = "Locating...";
+        // Fixed Button Listeners
+        const gpsBtn = document.getElementById('gpsBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
 
-            setTimeout(() => {
-                if (!navigator.geolocation) {
-                    alert("Geolocation not supported");
-                    resetButton(btn);
-                    return;
-                }
-
-                navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
-                    enableHighAccuracy: true,
-                    timeout: 15000, // Increased timeout to 15 seconds
-                    maximumAge: 0
-                });
-            }, 100); 
-        });
+        gpsBtn.addEventListener('click', triggerGPS);
+        refreshBtn.addEventListener('click', refreshData);
     };
+
+    function triggerGPS() {
+        const btn = document.getElementById('gpsBtn');
+        btn.classList.add('loading');
+        btn.innerHTML = "⏳ Locating...";
+
+        if (!navigator.geolocation) {
+            alert("Geolocation not supported");
+            resetButton(btn);
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0
+        });
+    }
 
     function initMap() {
         map = L.map('map').setView([20, 0], 2);
@@ -215,7 +278,7 @@
 
     function resetButton(btn) {
         btn.classList.remove('loading');
-        btn.innerText = "📍 Get Precise Location";
+        btn.innerHTML = "📍 Get Precise Location";
     }
 </script>
 
