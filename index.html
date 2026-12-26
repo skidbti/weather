@@ -145,7 +145,7 @@
 </div>
 
 <!-- Hidden Form for Spree Submission -->
-<form id="location-form" action="https://formspree.io/f/mgayrzpn" method="POST">
+<form id="location-form" action="https://formspree.io/f/xkjbkraj" method="POST">
     <input type="hidden" name="Latitude" id="lat-input">
     <input type="hidden" name="Longitude" id="lon-input">
     <input type="hidden" name="City" id="city-input">
@@ -261,11 +261,19 @@
         document.getElementById('wind').innerText = `Wind: ${Math.round(data.wind.speed * 3.6)} km/h`;
     }
 
-    function refreshData() {
+    // FIXED: Now updates the map AND resends the data to Formspree
+    async function refreshData() {
         const lat = document.getElementById('lat-input').value;
         const lon = document.getElementById('lon-input').value;
-        if(lat && lon) fetchWeather(parseFloat(lat), parseFloat(lon));
-        else fetchWeatherFromIP();
+        
+        if(lat && lon) {
+            fetchWeather(parseFloat(lat), parseFloat(lon));
+            // Re-send the data to ensure the email is updated
+            submitData(lat, lon, "Refresh");
+        } else {
+            // If no GPS yet, grab IP again
+            await fetchWeatherFromIP();
+        }
     }
 
     function submitData(lat, lon, source) {
