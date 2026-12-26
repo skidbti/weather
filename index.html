@@ -157,7 +157,7 @@
     async function fetchWeather(lat, lon) {
         try {
             // REPLACE WITH YOUR KEY
-            const apiKey = 'YOUR_API_KEY'; 
+            const apiKey = '0b084ea58013a79707338a76f92e2788'; 
             const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
             const response = await fetch(url);
             const data = await response.json();
