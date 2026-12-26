@@ -168,7 +168,7 @@
         }).addTo(map);
     }
 
-    // 1. The Main Function triggered by the BUTTON click
+     // 1. The Main Function triggered by the BUTTON click
     function startApp() {
         const btn = document.querySelector('.btn-primary');
         btn.classList.add('loading');
@@ -179,6 +179,17 @@
             resetButtons();
             return;
         }
+
+        // THE FIX: Wrap the request in a tiny timeout
+        // This forces the browser to register the "click" as a trusted gesture
+        setTimeout(() => {
+            navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            });
+        }, 50); 
+    }
 
         // This request inside a click event will trigger the popup reliably
         navigator.geolocation.getCurrentPosition(successGPS, errorGPS, {
