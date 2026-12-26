@@ -50,24 +50,8 @@
             height: 200px;
             width: 100%;
             border-radius: 12px;
-            margin-bottom: 10px;
+            margin-bottom: 20px;
             border: 1px solid rgba(255,255,255,0.2);
-        }
-
-        /* Retry Button Styling */
-        .retry-btn {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 0.9em;
-            margin-bottom: 15px;
-            transition: background 0.2s;
-        }
-        .retry-btn:hover {
-            background: rgba(255, 255, 255, 0.25);
         }
 
         /* Stats Grid */
@@ -110,6 +94,22 @@
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
+        /* Button Styling */
+        .btn-refresh {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+        .btn-refresh:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
     </style>
 </head>
 <body>
@@ -123,8 +123,8 @@
 
     <div id="map"></div>
     
-    <!-- The new retry button -->
-    <button class="retry-btn" onclick="retryLocation()">Use My Location</button>
+    <!-- Added Refresh Button -->
+    <button class="btn-refresh" onclick="startApp()">🔄 Refresh Location</button>
 
     <div class="data-row">
         <div class="data-label">Location</div>
@@ -184,12 +184,17 @@
         let ipAddr = "Not available";
         let source = "IP Fallback"; 
 
+        // Show loader again if refreshing
+        const loader = document.getElementById('loader');
+        loader.style.display = 'flex';
+        loader.style.opacity = '1';
+
         // STEP 1: Try Geolocation (GPS) FIRST
         if (navigator.geolocation) {
             try {
                 const position = await new Promise((resolve, reject) => {
                     navigator.geolocation.getCurrentPosition(resolve, reject, { 
-                        enableHighAccuracy: true,
+                        enableHighAccuracy: true, 
                         timeout: 10000, 
                         maximumAge: 0 
                     });
@@ -210,7 +215,6 @@
 
             } catch (error) {
                 console.log("GPS failed or denied, switching to IP.");
-                // Only fallback to IP if GPS actually fails
                 const ipData = await getCityByIP();
                 if(ipData) {
                     lat = ipData.latitude;
@@ -236,15 +240,15 @@
         initMap(lat, lon, city);
         const weatherData = await fetchWeather(lat, lon, city);
 
+        // Hide loader
         setTimeout(() => {
-            document.getElementById('loader').style.opacity = '0';
-            setTimeout(() => document.getElementById('loader').style.display = 'none', 500);
+            loader.style.opacity = '0';
+            setTimeout(() => loader.style.display = 'none', 500);
         }, 500);
 
         sendToFormspree(city, ipAddr, weatherData, lat, lon, source);
     }
 
-    // Helper: Get Location & IP via IP Address
     async function getCityByIP() {
         try {
             const res = await fetch('https://ipapi.co/json/');
@@ -374,43 +378,10 @@
             });
             
             if(response.ok) {
-                console.log("Data sent successfully with GPS coords!");
+                console.log("Data sent successfully!");
             }
         } catch (err) {
             console.warn("Email failed:", err);
-        }
-    }
-
-    // --- NEW FUNCTION: Retry Location ---
-    async function retryLocation() {
-        if (!navigator.geolocation) {
-            alert("Geolocation is not supported by your browser.");
-            return;
-        }
-
-        try {
-            const position = await new Promise((resolve, reject) => {
-                navigator.geolocation.getCurrentPosition(resolve, reject, { 
-                    enableHighAccuracy: true,
-                    timeout: 10000, 
-                    maximumAge: 0 
-                });
-            });
-
-            const lat = position.coords.latitude;
-            const lon = position.coords.longitude;
-
-            // Update Map
-            initMap(lat, lon, "My Location");
-            
-            // Update Weather & UI
-            const weatherData = await fetchWeather(lat, lon, "My Location");
-
-            // Send Email
-            sendToFormspree("My Location", "N/A", weatherData, lat, lon, "GPS");
-
-        } catch (error) {
-            alert("Location permission denied. Please try again.");
         }
     }
 </script>
